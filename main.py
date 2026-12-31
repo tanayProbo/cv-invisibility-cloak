@@ -19,13 +19,18 @@ def _make_demo_frame(t: int, w: int = 640, h: int = 480) -> np.ndarray:
 
 
 def _open_source(args):
+    import os
     if args.demo:
         return None, None
     if args.input:
+        if not os.path.exists(args.input):
+            raise FileNotFoundError(f"Input path not found: {args.input}")
         img = cv2.imread(args.input)
         if img is not None:
             return None, img
         cap = cv2.VideoCapture(args.input)
+        if not cap.isOpened():
+            raise RuntimeError(f"Failed to open video input: {args.input}")
         return cap, None
     cap = cv2.VideoCapture(args.camera)
     return cap, None
@@ -113,8 +118,10 @@ def main():
         alpha = cv2.GaussianBlur(mask, (15, 15), 0).astype(np.float32) / 255.0
         alpha3 = alpha[..., None]
         out = (state["bg"].astype(np.float32) * alpha3 + frame.astype(np.float32) * (1.0 - alpha3)).astype(np.uint8)
-        pip = cv2.cvtColor(cv2.resize(mask, (140, 100)), cv2.COLOR_GRAY2BGR)
-        out[12:112, w - 152:w - 12] = pip
+        pw, ph = min(140, max(40, w // 4)), min(100, max(30, h // 4))
+        pip = cv2.cvtColor(cv2.resize(mask, (pw, ph)), cv2.COLOR_GRAY2BGR)
+        if h > ph + 16 and w > pw + 16:
+            out[12:12 + ph, w - 12 - pw:w - 12] = pip
         cv2.putText(out, f"CLOAK: {cname.upper()}  [c] color  [r] reset bg", (14, h - 18),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
         return out
